@@ -1,0 +1,37 @@
+# Local reference and assignment documents
+*.docx
+*.epub
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Runtime generated data & databases
+backend/data/uploads/
+backend/data/extracted/
+backend/data/reports/
+*.db
+*.sqlite3
+
+# Node.js / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
