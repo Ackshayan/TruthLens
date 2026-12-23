@@ -2,12 +2,21 @@
 
 import type { HealthResponse } from "@/types/report";
 
+export type WorkspaceView = "auditor" | "benchmark";
+
 interface HeaderStatusProps {
   health: HealthResponse | null;
   healthError: string | null;
+  activeView: WorkspaceView;
+  onChangeView: (view: WorkspaceView) => void;
 }
 
-export function HeaderStatus({ health, healthError }: HeaderStatusProps) {
+export function HeaderStatus({
+  health,
+  healthError,
+  activeView,
+  onChangeView,
+}: HeaderStatusProps) {
   const isOnline = health?.status === "ok";
   const caps = health?.capabilities;
   const activeProviders = caps?.active_verifier_providers ?? [];
@@ -25,27 +34,41 @@ export function HeaderStatus({ health, healthError }: HeaderStatusProps) {
           </span>
         </div>
 
-        <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 min-w-0 truncate">
-          <span className="font-medium text-slate-700 whitespace-nowrap">
-            Phase {health?.phase ?? 2} · Verification &amp; Confidence Engine
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">
+        <nav className="flex items-center gap-6 text-sm font-medium">
+          <button
+            type="button"
+            onClick={() => onChangeView("auditor")}
+            className={`border-b-2 py-1 transition whitespace-nowrap shrink-0 ${
+              activeView === "auditor"
+                ? "border-slate-900 text-slate-900"
+                : "border-transparent text-slate-500 hover:text-slate-900"
+            }`}
+          >
+            Report Auditor
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeView("benchmark")}
+            className={`border-b-2 py-1 transition whitespace-nowrap shrink-0 ${
+              activeView === "benchmark"
+                ? "border-slate-900 text-slate-900"
+                : "border-transparent text-slate-500 hover:text-slate-900"
+            }`}
+          >
+            Evaluation Benchmark
+          </button>
+        </nav>
+
+        <div className="flex items-center gap-3 text-xs shrink-0">
+          <span className="hidden lg:inline text-slate-500 whitespace-nowrap">
             Panel:{" "}
             <strong className="font-medium tabular-nums text-slate-800">
               {activeCount}/3 LLMs
             </strong>
-            {activeProviders.length > 0
-              ? ` (${activeProviders.join(", ")})`
-              : " (evidence-only fallback)"}
           </span>
-          <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">
-            Retrieval: {(caps?.retrieval_sources ?? ["sec_edgar", "wikipedia"]).length} sources
+          <span aria-hidden="true" className="hidden lg:inline text-slate-300">
+            ·
           </span>
-        </div>
-
-        <div className="flex items-center gap-3 text-xs shrink-0">
           {isOnline ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 whitespace-nowrap">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

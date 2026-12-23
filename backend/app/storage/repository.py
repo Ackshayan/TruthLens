@@ -42,6 +42,7 @@ class ReportRepository:
                 report = IngestedReport.model_validate(data)
                 stats = report.summary_stats or {}
                 v_summary = report.verification_summary
+                c_summary = report.consistency_summary
                 summaries.append(
                     ReportSummaryItem(
                         report_id=report.report_id,
@@ -57,6 +58,12 @@ class ReportRepository:
                         verdict_counts=v_summary.verdict_counts if v_summary else {},
                         mean_calibrated_confidence=(
                             v_summary.mean_calibrated_confidence if v_summary else None
+                        ),
+                        consistency_score=(
+                            c_summary.consistency_score if c_summary else None
+                        ),
+                        contradiction_count=(
+                            c_summary.contradiction_count if c_summary else 0
                         ),
                     )
                 )

@@ -68,7 +68,7 @@ def test_health_reports_phase2_capabilities():
     resp = client.get("/api/health")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["phase"] == 2
+    assert body["phase"] >= 2
     caps = body["capabilities"]
     assert "active_verifier_providers" in caps
     assert "retrieval_sources" in caps

@@ -1,4 +1,5 @@
 import type {
+  BenchmarkRunResult,
   HealthResponse,
   IngestedReport,
   ReportSummaryItem,
@@ -91,3 +92,46 @@ export async function verifySingleClaim(
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as IngestedReport;
 }
+
+export async function checkReportConsistency(
+  reportId: string
+): Promise<IngestedReport> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/reports/${reportId}/consistency`,
+    {
+      method: "POST",
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as IngestedReport;
+}
+
+export async function runFullAudit(
+  reportId: string,
+  options: VerifyReportOptions = {}
+): Promise<IngestedReport> {
+  const res = await fetch(`${API_BASE_URL}/api/reports/${reportId}/audit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as IngestedReport;
+}
+
+export async function fetchLatestBenchmark(): Promise<BenchmarkRunResult> {
+  const res = await fetch(`${API_BASE_URL}/api/benchmark/latest`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as BenchmarkRunResult;
+}
+
+export async function runBenchmarkSuite(): Promise<BenchmarkRunResult> {
+  const res = await fetch(`${API_BASE_URL}/api/benchmark/run`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as BenchmarkRunResult;
+}
+

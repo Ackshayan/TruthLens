@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.api.routes.benchmark import router as benchmark_router
 from app.api.routes.health import router as health_router
 from app.api.routes.reports import router as reports_router
 from app.config import get_settings
@@ -13,8 +14,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="TruthLens API",
-        description="Claim-level multimodal auditability and verification system for AI-generated finance reports.",
-        version="0.2.0",
+        description="Claim-level multimodal auditability, cross-modal consistency, verification, and benchmark system for AI-generated finance reports.",
+        version="1.0.0",
     )
 
     app.add_middleware(
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
+    app.include_router(benchmark_router, prefix="/api")
 
     return app
 

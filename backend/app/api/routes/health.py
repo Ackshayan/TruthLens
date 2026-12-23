@@ -11,7 +11,7 @@ def health_check() -> dict:
     active_providers = settings.active_verifier_providers
     return {
         "status": "ok",
-        "phase": 2,
+        "phase": 4,
         "capabilities": {
             "gemini_configured": settings.has_gemini,
             "openai_configured": settings.has_openai,
@@ -24,5 +24,7 @@ def health_check() -> dict:
             "active_verifier_providers": active_providers,
             "active_verifier_count": len(active_providers),
             "retrieval_sources": settings.retrieval_sources,
+            "cross_modal_consistency": True,
+            "benchmark_suite": True,
         },
     }

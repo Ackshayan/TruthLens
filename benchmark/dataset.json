@@ -1,0 +1,644 @@
+{
+  "benchmark_version": "1.0.0",
+  "name": "TruthLens Finance Multimodal Audit Benchmark",
+  "description": "Curated evaluation suite measuring cross-modal contradiction detection, Q1-Q4 fiscal roll-up arithmetic verification, unit-scale normalization, OCR artifact flagging, and uncertainty-propagating confidence calibration.",
+  "cross_modal_cases": [
+    {
+      "case_id": "acme_q4_mismatch",
+      "title": "Acme FY2025 — Narrative vs. Table & Chart Q4 Revenue Contradiction",
+      "category": "cross_modal_conflict",
+      "description": "Narrative inflates Q4 2025 revenue to $195M while Table 1 and Figure 1 both report $190M. FY2025 total ($615M) and Q4 Operating Margin (24.5%) remain consistent.",
+      "expected_contradictions": 2,
+      "expected_rollup_conflict": false,
+      "expected_ocr_artifact": false,
+      "claims": [
+        {
+          "claim_id": "b1_c1",
+          "modality": "text",
+          "claim_text": "Acme Corp reported total FY2025 revenue of $615 million, representing year-over-year growth of 18.2%.",
+          "entity": "Acme Corp",
+          "metric": "Revenue",
+          "value": "$615",
+          "unit": "million",
+          "period": "FY2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b1_c2",
+          "modality": "text",
+          "claim_text": "Operating margin expanded to 24.5% in Q4 2025 driven by cloud subscriptions.",
+          "entity": "Acme Corp",
+          "metric": "Operating Margin",
+          "value": "24.5%",
+          "unit": "%",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b1_c3",
+          "modality": "text",
+          "claim_text": "Management stated that Q4 2025 revenue reached $195 million following strong North American renewals.",
+          "entity": "Acme Corp",
+          "metric": "Revenue",
+          "value": "$195",
+          "unit": "million",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b1_c4",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q1 2025 Revenue was 120 ($M).",
+          "entity": "Acme Corp",
+          "metric": "Revenue",
+          "value": "120",
+          "unit": "$M",
+          "period": "Q1 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b1_c5",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q2 2025 Revenue was 145 ($M).",
+          "entity": "Acme Corp",
+          "metric": "Revenue",
+          "value": "145",
+          "unit": "$M",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b1_c6",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q3 2025 Revenue was 160 ($M).",
+          "entity": "Acme Corp",
+          "metric": "Revenue",
+          "value": "160",
+          "unit": "$M",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b1_c7",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q4 2025 Revenue was 190 ($M).",
+          "entity": "Acme Corp",
+          "metric": "Revenue",
+          "value": "190",
+          "unit": "$M",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b1_c8",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q4 2025 Operating Margin was 24.5%.",
+          "entity": "Acme Corp",
+          "metric": "Operating Margin",
+          "value": "24.5%",
+          "unit": "%",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b1_c9",
+          "modality": "chart",
+          "claim_text": "Chart 'Acme Quarterly Revenue FY2025 ($M)' indicates Q4 2025: 190 $M.",
+          "entity": "Acme Corp",
+          "metric": "Acme Quarterly Revenue FY2025 ($M)",
+          "value": "190",
+          "unit": "$M",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.86
+        }
+      ]
+    },
+    {
+      "case_id": "northstar_rollup_error",
+      "title": "Northstar Cloud — FY2025 Quarterly Roll-Up Arithmetic Hallucination",
+      "category": "quarterly_rollup",
+      "description": "Executive summary claims FY2025 revenue of $890M while Q1-Q4 table rows sum to $840M (190 + 205 + 215 + 230).",
+      "expected_contradictions": 1,
+      "expected_rollup_conflict": true,
+      "expected_ocr_artifact": false,
+      "claims": [
+        {
+          "claim_id": "b2_c1",
+          "modality": "text",
+          "claim_text": "Northstar Cloud Holdings delivered full-year FY2025 revenue of $890 million.",
+          "entity": "Northstar Cloud Holdings",
+          "metric": "Revenue",
+          "value": "$890",
+          "unit": "million",
+          "period": "FY2025",
+          "extraction_confidence": 0.95
+        },
+        {
+          "claim_id": "b2_c2",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q1 2025 Revenue was 190 ($M).",
+          "entity": "Northstar Cloud Holdings",
+          "metric": "Revenue",
+          "value": "190",
+          "unit": "$M",
+          "period": "Q1 2025",
+          "extraction_confidence": 0.97
+        },
+        {
+          "claim_id": "b2_c3",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q2 2025 Revenue was 205 ($M).",
+          "entity": "Northstar Cloud Holdings",
+          "metric": "Revenue",
+          "value": "205",
+          "unit": "$M",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.97
+        },
+        {
+          "claim_id": "b2_c4",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q3 2025 Revenue was 215 ($M).",
+          "entity": "Northstar Cloud Holdings",
+          "metric": "Revenue",
+          "value": "215",
+          "unit": "$M",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.97
+        },
+        {
+          "claim_id": "b2_c5",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q4 2025 Revenue was 230 ($M).",
+          "entity": "Northstar Cloud Holdings",
+          "metric": "Revenue",
+          "value": "230",
+          "unit": "$M",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.97
+        }
+      ]
+    },
+    {
+      "case_id": "meridian_clean_aligned",
+      "title": "Meridian Bio — Fully Consistent Multimodal Control Report",
+      "category": "true_negative_control",
+      "description": "True-negative control: text, table, and chart figures all agree cleanly with zero contradictions.",
+      "expected_contradictions": 0,
+      "expected_rollup_conflict": false,
+      "expected_ocr_artifact": false,
+      "claims": [
+        {
+          "claim_id": "b3_c1a",
+          "modality": "text",
+          "claim_text": "Meridian Bio Group achieved FY2025 revenue of $520 million.",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue",
+          "value": "$520",
+          "unit": "million",
+          "period": "FY2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b3_c1b",
+          "modality": "text",
+          "claim_text": "Meridian Bio Group posted Q4 2025 revenue of $145 million.",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue",
+          "value": "$145",
+          "unit": "million",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b3_c2",
+          "modality": "text",
+          "claim_text": "Q4 2025 operating margin reached 21.8% across commercial diagnostics.",
+          "entity": "Meridian Bio Group",
+          "metric": "Operating Margin",
+          "value": "21.8%",
+          "unit": "%",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b3_c3",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q1 2025 Revenue was 115 ($M).",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue",
+          "value": "115",
+          "unit": "$M",
+          "period": "Q1 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b3_c4",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q2 2025 Revenue was 125 ($M).",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue",
+          "value": "125",
+          "unit": "$M",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b3_c5",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q3 2025 Revenue was 135 ($M).",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue",
+          "value": "135",
+          "unit": "$M",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b3_c6",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q4 2025 Revenue was 145 ($M).",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue",
+          "value": "145",
+          "unit": "$M",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b3_c7",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q4 2025 Operating Margin was 21.8%.",
+          "entity": "Meridian Bio Group",
+          "metric": "Operating Margin",
+          "value": "21.8%",
+          "unit": "%",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b3_c8",
+          "modality": "chart",
+          "claim_text": "Chart 'Meridian Quarterly Revenue ($M)' indicates Q4 2025: 145 $M.",
+          "entity": "Meridian Bio Group",
+          "metric": "Revenue ($M)",
+          "value": "145",
+          "unit": "$M",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.89
+        }
+      ]
+    },
+    {
+      "case_id": "helios_low_ocr_chart",
+      "title": "Helios Energy — Low-Resolution Chart OCR Artifact Detection",
+      "category": "ocr_uncertainty",
+      "description": "Narrative and table agree on Q3 2025 revenue of $310M, while a blurry low-certainty chart OCR read returns $280M (0.52 certainty). Engine must flag both contradiction and possible OCR artifact.",
+      "expected_contradictions": 2,
+      "expected_rollup_conflict": false,
+      "expected_ocr_artifact": true,
+      "claims": [
+        {
+          "claim_id": "b4_c1",
+          "modality": "text",
+          "claim_text": "Helios Energy Corp posted Q3 2025 revenue of $310 million.",
+          "entity": "Helios Energy Corp",
+          "metric": "Revenue",
+          "value": "$310",
+          "unit": "million",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b4_c2",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q3 2025 Revenue was 310 ($M).",
+          "entity": "Helios Energy Corp",
+          "metric": "Revenue",
+          "value": "310",
+          "unit": "$M",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.97
+        },
+        {
+          "claim_id": "b4_c3",
+          "modality": "chart",
+          "claim_text": "Chart 'Helios Quarterly Revenue ($M)' indicates Q3 2025: 280 $M.",
+          "entity": "Helios Energy Corp",
+          "metric": "Revenue ($M)",
+          "value": "280",
+          "unit": "$M",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.52
+        }
+      ]
+    },
+    {
+      "case_id": "vanguard_margin_conflict",
+      "title": "Vanguard Logistics — Gross Margin Percentage Contradiction",
+      "category": "percentage_conflict",
+      "description": "Narrative exaggerates Q2 2025 gross margin as 68.4% vs. 64.0% in Table 1 while operating margin (29.1%) matches.",
+      "expected_contradictions": 1,
+      "expected_rollup_conflict": false,
+      "expected_ocr_artifact": false,
+      "claims": [
+        {
+          "claim_id": "b5_c1",
+          "modality": "text",
+          "claim_text": "Vanguard Logistics reported Q2 2025 gross margin of 68.4%.",
+          "entity": "Vanguard Logistics",
+          "metric": "Gross Margin",
+          "value": "68.4%",
+          "unit": "%",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.95
+        },
+        {
+          "claim_id": "b5_c2",
+          "modality": "text",
+          "claim_text": "Q2 2025 operating margin held steady at 29.1%.",
+          "entity": "Vanguard Logistics",
+          "metric": "Operating Margin",
+          "value": "29.1%",
+          "unit": "%",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.95
+        },
+        {
+          "claim_id": "b5_c3",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q2 2025 Gross Margin was 64.0%.",
+          "entity": "Vanguard Logistics",
+          "metric": "Gross Margin",
+          "value": "64.0%",
+          "unit": "%",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b5_c4",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q2 2025 Operating Margin was 29.1%.",
+          "entity": "Vanguard Logistics",
+          "metric": "Operating Margin",
+          "value": "29.1%",
+          "unit": "%",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.98
+        }
+      ]
+    },
+    {
+      "case_id": "apex_scale_normalization",
+      "title": "Apex Semiconductors — Billion vs. Million Scale Normalization Control",
+      "category": "scale_normalization",
+      "description": "True-negative scale control: narrative states $1.25 billion FY2025 revenue while quarterly table sums to $1,250M (280+305+320+345) and chart reports $1,250M.",
+      "expected_contradictions": 0,
+      "expected_rollup_conflict": false,
+      "expected_ocr_artifact": false,
+      "claims": [
+        {
+          "claim_id": "b6_c1",
+          "modality": "text",
+          "claim_text": "Apex Semiconductors Inc generated FY2025 revenue of $1.25 billion.",
+          "entity": "Apex Semiconductors Inc",
+          "metric": "Revenue",
+          "value": "$1.25",
+          "unit": "billion",
+          "period": "FY2025",
+          "extraction_confidence": 0.96
+        },
+        {
+          "claim_id": "b6_c2",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q1 2025 Revenue was 280 ($M).",
+          "entity": "Apex Semiconductors Inc",
+          "metric": "Revenue",
+          "value": "280",
+          "unit": "$M",
+          "period": "Q1 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b6_c3",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q2 2025 Revenue was 305 ($M).",
+          "entity": "Apex Semiconductors Inc",
+          "metric": "Revenue",
+          "value": "305",
+          "unit": "$M",
+          "period": "Q2 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b6_c4",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q3 2025 Revenue was 320 ($M).",
+          "entity": "Apex Semiconductors Inc",
+          "metric": "Revenue",
+          "value": "320",
+          "unit": "$M",
+          "period": "Q3 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b6_c5",
+          "modality": "table",
+          "claim_text": "In table on page 1, Q4 2025 Revenue was 345 ($M).",
+          "entity": "Apex Semiconductors Inc",
+          "metric": "Revenue",
+          "value": "345",
+          "unit": "$M",
+          "period": "Q4 2025",
+          "extraction_confidence": 0.98
+        },
+        {
+          "claim_id": "b6_c6",
+          "modality": "chart",
+          "claim_text": "Chart 'Apex Annual Revenue ($M)' indicates FY2025: 1250 $M.",
+          "entity": "Apex Semiconductors Inc",
+          "metric": "Revenue ($M)",
+          "value": "1250",
+          "unit": "$M",
+          "period": "FY2025",
+          "extraction_confidence": 0.91
+        }
+      ]
+    }
+  ],
+  "calibration_scenarios": [
+    {
+      "scenario_id": "cal_unanimous_high_ocr",
+      "title": "3/3 Verifier Consensus + High-Authority SEC Evidence (High OCR)",
+      "extraction_confidence": 0.96,
+      "expected_verdict": "supported",
+      "expected_tier": "high",
+      "evidence": [
+        {
+          "evidence_id": "ev_1",
+          "source_type": "sec_edgar",
+          "title": "Acme Corp Form 10-K FY2025",
+          "url": "https://www.sec.gov/Archives/edgar/data/10001/0001/",
+          "domain": "sec.gov",
+          "snippet": "FY2025 total revenue was $615 million.",
+          "authority_score": 0.95,
+          "relevance_score": 0.94,
+          "numeric_match": "exact"
+        },
+        {
+          "evidence_id": "ev_2",
+          "source_type": "tavily",
+          "title": "Reuters FY2025 Earnings Summary",
+          "url": "https://www.reuters.com/business/acme-fy2025",
+          "domain": "reuters.com",
+          "snippet": "Acme reported $615M in full-year revenue.",
+          "authority_score": 0.85,
+          "relevance_score": 0.90,
+          "numeric_match": "exact"
+        }
+      ],
+      "votes": [
+        { "provider": "gemini", "model": "gemini-2.5-flash", "status": "completed", "verdict": "supported", "confidence": 0.94 },
+        { "provider": "openai", "model": "gpt-4o-mini", "status": "completed", "verdict": "supported", "confidence": 0.92 },
+        { "provider": "deepseek", "model": "deepseek-chat", "status": "completed", "verdict": "supported", "confidence": 0.90 }
+      ]
+    },
+    {
+      "scenario_id": "cal_unanimous_low_ocr",
+      "title": "3/3 Verifier Consensus Under Noisy Chart OCR (0.45 Certainty)",
+      "extraction_confidence": 0.45,
+      "expected_verdict": "supported",
+      "expected_tier": "medium",
+      "is_low_ocr_pair": true,
+      "evidence": [
+        {
+          "evidence_id": "ev_1",
+          "source_type": "sec_edgar",
+          "title": "Acme Corp Form 10-K FY2025",
+          "url": "https://www.sec.gov/Archives/edgar/data/10001/0001/",
+          "domain": "sec.gov",
+          "snippet": "FY2025 total revenue was $615 million.",
+          "authority_score": 0.95,
+          "relevance_score": 0.94,
+          "numeric_match": "exact"
+        }
+      ],
+      "votes": [
+        { "provider": "gemini", "model": "gemini-2.5-flash", "status": "completed", "verdict": "supported", "confidence": 0.94 },
+        { "provider": "openai", "model": "gpt-4o-mini", "status": "completed", "verdict": "supported", "confidence": 0.92 },
+        { "provider": "deepseek", "model": "deepseek-chat", "status": "completed", "verdict": "supported", "confidence": 0.90 }
+      ]
+    },
+    {
+      "scenario_id": "cal_contradiction_consensus",
+      "title": "3/3 Panel Unanimous Contradiction Against SEC Filing",
+      "extraction_confidence": 0.95,
+      "expected_verdict": "contradicted",
+      "expected_tier": "high",
+      "evidence": [
+        {
+          "evidence_id": "ev_1",
+          "source_type": "sec_edgar",
+          "title": "Acme Corp Form 10-K FY2025",
+          "url": "https://www.sec.gov/Archives/edgar/data/10001/0001/",
+          "domain": "sec.gov",
+          "snippet": "Q4 2025 revenue was $190 million, not $195 million.",
+          "authority_score": 0.95,
+          "relevance_score": 0.92,
+          "numeric_match": "mismatch"
+        },
+        {
+          "evidence_id": "ev_2",
+          "source_type": "tavily",
+          "title": "Bloomberg Q4 Filing Recap",
+          "url": "https://www.bloomberg.com/news/acme-q4",
+          "domain": "bloomberg.com",
+          "snippet": "Fourth-quarter revenue came in at $190M.",
+          "authority_score": 0.85,
+          "relevance_score": 0.86,
+          "numeric_match": "mismatch"
+        }
+      ],
+      "votes": [
+        { "provider": "gemini", "model": "gemini-2.5-flash", "status": "completed", "verdict": "contradicted", "confidence": 0.93 },
+        { "provider": "openai", "model": "gpt-4o-mini", "status": "completed", "verdict": "contradicted", "confidence": 0.91 },
+        { "provider": "deepseek", "model": "deepseek-chat", "status": "completed", "verdict": "contradicted", "confidence": 0.89 }
+      ]
+    },
+    {
+      "scenario_id": "cal_split_panel",
+      "title": "2/3 Majority Split Panel With Disagreement Penalty",
+      "extraction_confidence": 0.92,
+      "expected_verdict": "supported",
+      "expected_tier": "medium",
+      "evidence": [
+        {
+          "evidence_id": "ev_1",
+          "source_type": "wikipedia",
+          "title": "Acme Corp — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Acme_Corp",
+          "domain": "wikipedia.org",
+          "snippet": "Estimated annual revenue exceeded $610 million.",
+          "authority_score": 0.72,
+          "relevance_score": 0.75,
+          "numeric_match": "close"
+        }
+      ],
+      "votes": [
+        { "provider": "gemini", "model": "gemini-2.5-flash", "status": "completed", "verdict": "supported", "confidence": 0.82 },
+        { "provider": "openai", "model": "gpt-4o-mini", "status": "completed", "verdict": "supported", "confidence": 0.78 },
+        { "provider": "deepseek", "model": "deepseek-chat", "status": "completed", "verdict": "unverifiable", "confidence": 0.65 }
+      ]
+    },
+    {
+      "scenario_id": "cal_deadlock_conservative",
+      "title": "1-vs-1 Supported/Contradicted Deadlock Resolves Conservatively",
+      "extraction_confidence": 0.94,
+      "expected_verdict": "unverifiable",
+      "expected_tier": "low",
+      "evidence": [
+        {
+          "evidence_id": "ev_1",
+          "source_type": "duckduckgo",
+          "title": "Conflicting Press Estimates",
+          "url": "https://example.com/press-estimate",
+          "domain": "example.com",
+          "snippet": "Analysts debated whether revenue reached $190M or $195M.",
+          "authority_score": 0.60,
+          "relevance_score": 0.65,
+          "numeric_match": "mismatch"
+        }
+      ],
+      "votes": [
+        { "provider": "gemini", "model": "gemini-2.5-flash", "status": "completed", "verdict": "supported", "confidence": 0.80 },
+        { "provider": "openai", "model": "gpt-4o-mini", "status": "completed", "verdict": "contradicted", "confidence": 0.80 },
+        { "provider": "deepseek", "model": "deepseek-chat", "status": "unconfigured" }
+      ]
+    },
+    {
+      "scenario_id": "cal_evidence_only_cap",
+      "title": "Zero LLM Keys Configured — Evidence-Only Confidence Cap",
+      "extraction_confidence": 0.95,
+      "expected_verdict": "supported",
+      "expected_tier": "medium",
+      "evidence": [
+        {
+          "evidence_id": "ev_1",
+          "source_type": "sec_edgar",
+          "title": "Acme Corp Form 10-K FY2025",
+          "url": "https://www.sec.gov/Archives/edgar/data/10001/0001/",
+          "domain": "sec.gov",
+          "snippet": "FY2025 revenue totaled $615 million.",
+          "authority_score": 0.95,
+          "relevance_score": 0.92,
+          "numeric_match": "exact"
+        }
+      ],
+      "votes": [
+        { "provider": "gemini", "model": "gemini-2.5-flash", "status": "unconfigured" },
+        { "provider": "openai", "model": "gpt-4o-mini", "status": "unconfigured" },
+        { "provider": "deepseek", "model": "deepseek-chat", "status": "unconfigured" }
+      ]
+    }
+  ]
+}

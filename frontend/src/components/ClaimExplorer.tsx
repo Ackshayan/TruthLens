@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type {
   AtomicClaim,
   ClaimVerification,
+  ConsistencyFinding,
   Modality,
   VerificationLabel,
 } from "@/types/report";
@@ -11,12 +12,18 @@ import type {
 interface ClaimExplorerProps {
   claims: AtomicClaim[];
   verifications: ClaimVerification[];
+  consistencyFindings: ConsistencyFinding[];
+  flaggedClaimIds: string[];
   verifyingClaimId: string | null;
   isBatchVerifying: boolean;
   onVerifyClaim: (claimId: string) => void;
 }
 
-type VerdictFilter = "all" | VerificationLabel | "unverified";
+type VerdictFilter =
+  | "all"
+  | "internal_conflict"
+  | VerificationLabel
+  | "unverified";
 
 const MODALITY_LABELS: Record<Modality, string> = {
   text: "Text",
@@ -68,6 +75,8 @@ function isSafeHttpUrl(url: string): boolean {
 export function ClaimExplorer({
   claims,
   verifications,
+  consistencyFindings,
+  flaggedClaimIds,
   verifyingClaimId,
   isBatchVerifying,
   onVerifyClaim,
@@ -85,6 +94,20 @@ export function ClaimExplorer({
     return map;
   }, [verifications]);
 
+  const flaggedSet = useMemo(() => new Set(flaggedClaimIds), [flaggedClaimIds]);
+
+  const findingsByClaim = useMemo(() => {
+    const map = new Map<string, ConsistencyFinding[]>();
+    for (const f of consistencyFindings) {
+      for (const ref of f.claims) {
+        const list = map.get(ref.claim_id) ?? [];
+        list.push(f);
+        map.set(ref.claim_id, list);
+      }
+    }
+    return map;
+  }, [consistencyFindings]);
+
   const modalityCounts = useMemo(() => {
     const map: Record<string, number> = {
       all: claims.length,
@@ -101,12 +124,16 @@ export function ClaimExplorer({
   const verdictCounts = useMemo(() => {
     const map: Record<VerdictFilter, number> = {
       all: claims.length,
+      internal_conflict: 0,
       supported: 0,
       contradicted: 0,
       unverifiable: 0,
       unverified: 0,
     };
     for (const c of claims) {
+      if (flaggedSet.has(c.claim_id)) {
+        map.internal_conflict += 1;
+      }
       const v = verificationMap.get(c.claim_id);
       if (!v) {
         map.unverified += 1;
@@ -115,17 +142,21 @@ export function ClaimExplorer({
       }
     }
     return map;
-  }, [claims, verificationMap]);
+  }, [claims, verificationMap, flaggedSet]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return claims.filter((c) => {
       if (modalityFilter !== "all" && c.modality !== modalityFilter) return false;
       const v = verificationMap.get(c.claim_id);
+      if (verdictFilter === "internal_conflict" && !flaggedSet.has(c.claim_id)) {
+        return false;
+      }
       if (verdictFilter === "unverified" && v) return false;
       if (
         verdictFilter !== "all" &&
         verdictFilter !== "unverified" &&
+        verdictFilter !== "internal_conflict" &&
         v?.final_verdict !== verdictFilter
       ) {
         return false;
@@ -140,7 +171,7 @@ export function ClaimExplorer({
         (v?.confidence.explanation ?? "").toLowerCase().includes(q)
       );
     });
-  }, [claims, modalityFilter, verdictFilter, query, verificationMap]);
+  }, [claims, modalityFilter, verdictFilter, query, verificationMap, flaggedSet]);
 
   const toggleExpand = (claimId: string) => {
     setExpandedIds((prev) => ({ ...prev, [claimId]: !prev[claimId] }));
@@ -154,7 +185,11 @@ export function ClaimExplorer({
   ];
 
   const verdictTabs: Array<{ id: VerdictFilter; label: string }> = [
-    { id: "all", label: `All Verdicts (${verdictCounts.all})` },
+    { id: "all", label: `All (${verdictCounts.all})` },
+    {
+      id: "internal_conflict",
+      label: `Internal Conflicts (${verdictCounts.internal_conflict})`,
+    },
     { id: "supported", label: `Supported (${verdictCounts.supported})` },
     { id: "contradicted", label: `Contradicted (${verdictCounts.contradicted})` },
     { id: "unverifiable", label: `Unverifiable (${verdictCounts.unverifiable})` },
@@ -166,11 +201,11 @@ export function ClaimExplorer({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-semibold text-slate-900">
-            Atomic Claims &amp; Verification Audit
+            Atomic Claims &amp; Dual-Audit Trail
           </h3>
           <p className="text-xs text-slate-500">
-            Inspect external evidence citations, 3-LLM verifier votes, and how
-            extraction certainty propagates into calibrated confidence.
+            Every claim pairs internal cross-modal consistency flags with
+            external 3-LLM verification and calibrated confidence.
           </p>
         </div>
 
@@ -233,12 +268,16 @@ export function ClaimExplorer({
         ) : (
           filtered.map((claim) => {
             const verification = verificationMap.get(claim.claim_id);
+            const claimFindings = findingsByClaim.get(claim.claim_id) ?? [];
+            const hasInternalConflict = flaggedSet.has(claim.claim_id);
             const certaintyPct = Math.round(claim.extraction_confidence * 100);
             const calibratedPct = verification
               ? Math.round(verification.confidence.calibrated_confidence * 100)
               : null;
             const isExpanded = Boolean(expandedIds[claim.claim_id]);
             const isThisVerifying = verifyingClaimId === claim.claim_id;
+            const hasAuditDetail =
+              Boolean(verification) || claimFindings.length > 0;
 
             const structuredFields = [
               claim.entity ? `Entity: ${claim.entity}` : null,
@@ -269,6 +308,14 @@ export function ClaimExplorer({
                     <span className="font-mono text-slate-400">
                       {claim.source_element_id}
                     </span>
+                    {hasInternalConflict && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-rose-700">
+                          Internal Conflict
+                        </span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     {verification ? (
                       <span
@@ -276,10 +323,10 @@ export function ClaimExplorer({
                           VERDICT_TEXT_COLORS[verification.final_verdict]
                         }`}
                       >
-                        {VERDICT_LABELS[verification.final_verdict]}
+                        External: {VERDICT_LABELS[verification.final_verdict]}
                       </span>
                     ) : (
-                      <span className="text-slate-400">Not verified</span>
+                      <span className="text-slate-400">External: Pending</span>
                     )}
                   </div>
 
@@ -349,7 +396,7 @@ export function ClaimExplorer({
                     ))}
                   </div>
 
-                  {verification && (
+                  {hasAuditDetail && (
                     <button
                       type="button"
                       onClick={() => toggleExpand(claim.claim_id)}
@@ -357,229 +404,307 @@ export function ClaimExplorer({
                     >
                       {isExpanded
                         ? "Hide audit trail"
-                        : `Inspect 3-LLM panel & ${verification.evidence.length} source(s)`}
+                        : `Inspect audit trail (${
+                            claimFindings.length
+                          } internal · ${
+                            verification ? verification.evidence.length : 0
+                          } external)`}
                     </button>
                   )}
                 </div>
 
-                {verification && isExpanded && (
+                {hasAuditDetail && isExpanded && (
                   <div className="mt-4 space-y-4 rounded-lg bg-slate-50 p-4 text-xs">
-                    {/* Confidence breakdown */}
-                    <div className="space-y-2 border-b border-slate-200 pb-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-900">
-                          Confidence Calibration ({verification.confidence.reliability_tier} reliability)
-                        </span>
-                        <span className="font-mono text-slate-500">
-                          Mode: {verification.verification_mode.replace(/_/g, " ")}
-                        </span>
-                      </div>
-                      <p className="text-slate-600">
-                        {verification.confidence.explanation}
-                      </p>
-                      <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-5">
-                        <div>
-                          <span className="text-slate-400">Extraction</span>
-                          <p className="font-mono font-semibold tabular-nums text-slate-800">
-                            {Math.round(
-                              verification.confidence.extraction_certainty * 100
-                            )}
-                            %
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Evidence Quality</span>
-                          <p className="font-mono font-semibold tabular-nums text-slate-800">
-                            {Math.round(
-                              verification.confidence.evidence_quality * 100
-                            )}
-                            %
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Panel Agreement</span>
-                          <p className="font-mono font-semibold tabular-nums text-slate-800">
-                            {Math.round(
-                              verification.confidence.panel_agreement * 100
-                            )}
-                            %
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Penalty</span>
-                          <p className="font-mono font-semibold tabular-nums text-rose-700">
-                            -
-                            {Math.round(
-                              verification.confidence.uncertainty_penalty * 100
-                            )}
-                            %
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Calibrated Final</span>
-                          <p className="font-mono font-semibold tabular-nums text-slate-900">
-                            {Math.round(
-                              verification.confidence.calibrated_confidence * 100
-                            )}
-                            %
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 3-LLM Verifier Panel */}
-                    <div className="space-y-2 border-b border-slate-200 pb-3">
-                      <p className="font-semibold text-slate-900">
-                        3-LLM Verifier Panel
-                      </p>
-                      <div className="grid gap-3 md:grid-cols-3">
-                        {verification.verifier_votes.map((vote) => (
-                          <div
-                            key={vote.provider}
-                            className="rounded-lg border border-slate-200 bg-white p-3"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-slate-900">
-                                {PROVIDER_LABELS[vote.provider] ?? vote.provider}
-                              </span>
-                              <span className="font-mono text-[11px] text-slate-400 truncate">
-                                {vote.model}
-                              </span>
-                            </div>
-
-                            {vote.status === "completed" && vote.verdict ? (
-                              <>
-                                <div className="mt-1.5 flex items-center gap-2 text-xs">
-                                  <span
-                                    className={`font-semibold ${
-                                      VERDICT_TEXT_COLORS[vote.verdict]
-                                    }`}
-                                  >
-                                    {VERDICT_LABELS[vote.verdict]}
-                                  </span>
-                                  <span aria-hidden="true" className="text-slate-300">
-                                    ·
-                                  </span>
-                                  <span className="font-mono tabular-nums text-slate-700">
-                                    {Math.round((vote.confidence ?? 0) * 100)}%
-                                  </span>
-                                  {vote.latency_ms !== null && (
-                                    <>
-                                      <span aria-hidden="true" className="text-slate-300">
-                                        ·
-                                      </span>
-                                      <span className="font-mono tabular-nums text-slate-400">
-                                        {vote.latency_ms}ms
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                                {vote.rationale && (
-                                  <p className="mt-1.5 leading-relaxed text-slate-600">
-                                    {vote.rationale}
-                                  </p>
-                                )}
-                                {vote.cited_evidence_ids.length > 0 && (
-                                  <p className="mt-1 font-mono text-[11px] text-slate-400">
-                                    Cited: {vote.cited_evidence_ids.join(", ")}
-                                  </p>
-                                )}
-                              </>
-                            ) : (
-                              <p className="mt-1.5 text-slate-500">
-                                {vote.status === "unconfigured"
-                                  ? "Seat not configured"
-                                  : "Verification error"}
-                                {vote.error_message
-                                  ? ` — ${vote.error_message}`
-                                  : ""}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Retrieved External Evidence */}
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Internal Cross-Modal Findings for this claim */}
+                    {claimFindings.length > 0 && (
+                      <div className="space-y-2 border-b border-slate-200 pb-3">
                         <p className="font-semibold text-slate-900">
-                          Retrieved External Evidence ({verification.evidence.length})
+                          Internal Cross-Modal Checks ({claimFindings.length})
                         </p>
-                        <span className="font-mono text-[11px] text-slate-500 truncate max-w-md">
-                          Query: {verification.retrieval_query}
-                        </span>
-                      </div>
-
-                      {verification.evidence.length === 0 ? (
-                        <p className="text-slate-500">
-                          No external evidence snippets were retrieved for this
-                          claim.
-                        </p>
-                      ) : (
-                        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-                          {verification.evidence.map((ev) => (
-                            <li key={ev.evidence_id} className="p-3">
+                        <ul className="space-y-1.5">
+                          {claimFindings.map((f) => (
+                            <li
+                              key={f.finding_id}
+                              className="rounded-lg border border-slate-200 bg-white px-3 py-2"
+                            >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                  <span className="font-mono text-[11px] text-slate-400">
-                                    {ev.evidence_id}
-                                  </span>
-                                  {isSafeHttpUrl(ev.url) ? (
-                                    <a
-                                      href={ev.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="font-medium text-slate-900 underline-offset-2 hover:underline truncate max-w-md"
-                                    >
-                                      {ev.title}
-                                    </a>
-                                  ) : (
-                                    <span className="font-medium text-slate-900 truncate max-w-md">
-                                      {ev.title}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-2 text-[11px] text-slate-500 shrink-0">
-                                  <span>
-                                    {SOURCE_LABELS[ev.source_type] ?? ev.source_type}
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{ev.domain}</span>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums">
-                                    Rel {Math.round(ev.relevance_score * 100)}%
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums">
-                                    Auth {Math.round(ev.authority_score * 100)}%
-                                  </span>
-                                  {ev.numeric_match !== "none" && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span
-                                        className={
-                                          ev.numeric_match === "mismatch"
-                                            ? "font-semibold text-rose-700"
-                                            : "font-semibold text-emerald-700"
-                                        }
-                                      >
-                                        Num: {ev.numeric_match}
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
+                                <span
+                                  className={`font-semibold ${
+                                    f.status === "contradiction"
+                                      ? "text-rose-700"
+                                      : f.status === "warning"
+                                      ? "text-amber-700"
+                                      : "text-emerald-700"
+                                  }`}
+                                >
+                                  {f.status === "contradiction"
+                                    ? "Contradiction"
+                                    : f.status === "warning"
+                                    ? "Variance Warning"
+                                    : "Consistent"}{" "}
+                                  · {f.metric} ({f.period})
+                                </span>
+                                <span className="font-mono tabular-nums text-slate-500">
+                                  {f.relative_difference_pct > 0
+                                    ? `Δ ${f.relative_difference_pct.toFixed(2)}% · `
+                                    : ""}
+                                  Conf {Math.round(f.finding_confidence * 100)}%
+                                </span>
                               </div>
-                              {ev.snippet && (
-                                <p className="mt-1 leading-relaxed text-slate-600">
-                                  {ev.snippet}
-                                </p>
-                              )}
+                              <p className="mt-1 text-slate-600">
+                                {f.explanation}
+                              </p>
                             </li>
                           ))}
                         </ul>
-                      )}
-                    </div>
+                      </div>
+                    )}
+
+                    {/* Phase 2 Confidence & 3-LLM Panel */}
+                    {verification && (
+                      <>
+                        <div className="space-y-2 border-b border-slate-200 pb-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900">
+                              Confidence Calibration (
+                              {verification.confidence.reliability_tier}{" "}
+                              reliability)
+                            </span>
+                            <span className="font-mono text-slate-500">
+                              Mode:{" "}
+                              {verification.verification_mode.replace(/_/g, " ")}
+                            </span>
+                          </div>
+                          <p className="text-slate-600">
+                            {verification.confidence.explanation}
+                          </p>
+                          <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-5">
+                            <div>
+                              <span className="text-slate-400">Extraction</span>
+                              <p className="font-mono font-semibold tabular-nums text-slate-800">
+                                {Math.round(
+                                  verification.confidence.extraction_certainty *
+                                    100
+                                )}
+                                %
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-400">
+                                Evidence Quality
+                              </span>
+                              <p className="font-mono font-semibold tabular-nums text-slate-800">
+                                {Math.round(
+                                  verification.confidence.evidence_quality * 100
+                                )}
+                                %
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-400">
+                                Panel Agreement
+                              </span>
+                              <p className="font-mono font-semibold tabular-nums text-slate-800">
+                                {Math.round(
+                                  verification.confidence.panel_agreement * 100
+                                )}
+                                %
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-400">Penalty</span>
+                              <p className="font-mono font-semibold tabular-nums text-rose-700">
+                                -
+                                {Math.round(
+                                  verification.confidence.uncertainty_penalty *
+                                    100
+                                )}
+                                %
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-400">
+                                Calibrated Final
+                              </span>
+                              <p className="font-mono font-semibold tabular-nums text-slate-900">
+                                {Math.round(
+                                  verification.confidence.calibrated_confidence *
+                                    100
+                                )}
+                                %
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 border-b border-slate-200 pb-3">
+                          <p className="font-semibold text-slate-900">
+                            3-LLM Verifier Panel
+                          </p>
+                          <div className="grid gap-3 md:grid-cols-3">
+                            {verification.verifier_votes.map((vote) => (
+                              <div
+                                key={vote.provider}
+                                className="rounded-lg border border-slate-200 bg-white p-3"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold text-slate-900">
+                                    {PROVIDER_LABELS[vote.provider] ??
+                                      vote.provider}
+                                  </span>
+                                  <span className="font-mono text-[11px] text-slate-400 truncate">
+                                    {vote.model}
+                                  </span>
+                                </div>
+
+                                {vote.status === "completed" && vote.verdict ? (
+                                  <>
+                                    <div className="mt-1.5 flex items-center gap-2 text-xs">
+                                      <span
+                                        className={`font-semibold ${
+                                          VERDICT_TEXT_COLORS[vote.verdict]
+                                        }`}
+                                      >
+                                        {VERDICT_LABELS[vote.verdict]}
+                                      </span>
+                                      <span
+                                        aria-hidden="true"
+                                        className="text-slate-300"
+                                      >
+                                        ·
+                                      </span>
+                                      <span className="font-mono tabular-nums text-slate-700">
+                                        {Math.round(
+                                          (vote.confidence ?? 0) * 100
+                                        )}
+                                        %
+                                      </span>
+                                      {vote.latency_ms !== null && (
+                                        <>
+                                          <span
+                                            aria-hidden="true"
+                                            className="text-slate-300"
+                                          >
+                                            ·
+                                          </span>
+                                          <span className="font-mono tabular-nums text-slate-400">
+                                            {vote.latency_ms}ms
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                    {vote.rationale && (
+                                      <p className="mt-1.5 leading-relaxed text-slate-600">
+                                        {vote.rationale}
+                                      </p>
+                                    )}
+                                    {vote.cited_evidence_ids.length > 0 && (
+                                      <p className="mt-1 font-mono text-[11px] text-slate-400">
+                                        Cited:{" "}
+                                        {vote.cited_evidence_ids.join(", ")}
+                                      </p>
+                                    )}
+                                  </>
+                                ) : (
+                                  <p className="mt-1.5 text-slate-500">
+                                    {vote.status === "unconfigured"
+                                      ? "Seat not configured"
+                                      : "Verification error"}
+                                    {vote.error_message
+                                      ? ` — ${vote.error_message}`
+                                      : ""}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-semibold text-slate-900">
+                              Retrieved External Evidence (
+                              {verification.evidence.length})
+                            </p>
+                            <span className="font-mono text-[11px] text-slate-500 truncate max-w-md">
+                              Query: {verification.retrieval_query}
+                            </span>
+                          </div>
+
+                          {verification.evidence.length === 0 ? (
+                            <p className="text-slate-500">
+                              No external evidence snippets were retrieved for
+                              this claim.
+                            </p>
+                          ) : (
+                            <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                              {verification.evidence.map((ev) => (
+                                <li key={ev.evidence_id} className="p-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                      <span className="font-mono text-[11px] text-slate-400">
+                                        {ev.evidence_id}
+                                      </span>
+                                      {isSafeHttpUrl(ev.url) ? (
+                                        <a
+                                          href={ev.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="font-medium text-slate-900 underline-offset-2 hover:underline truncate max-w-md"
+                                        >
+                                          {ev.title}
+                                        </a>
+                                      ) : (
+                                        <span className="font-medium text-slate-900 truncate max-w-md">
+                                          {ev.title}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[11px] text-slate-500 shrink-0">
+                                      <span>
+                                        {SOURCE_LABELS[ev.source_type] ??
+                                          ev.source_type}
+                                      </span>
+                                      <span aria-hidden="true">·</span>
+                                      <span>{ev.domain}</span>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-mono tabular-nums">
+                                        Rel{" "}
+                                        {Math.round(ev.relevance_score * 100)}%
+                                      </span>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-mono tabular-nums">
+                                        Auth{" "}
+                                        {Math.round(ev.authority_score * 100)}%
+                                      </span>
+                                      {ev.numeric_match !== "none" && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span
+                                            className={
+                                              ev.numeric_match === "mismatch"
+                                                ? "font-semibold text-rose-700"
+                                                : "font-semibold text-emerald-700"
+                                            }
+                                          >
+                                            Num: {ev.numeric_match}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {ev.snippet && (
+                                    <p className="mt-1 leading-relaxed text-slate-600">
+                                      {ev.snippet}
+                                    </p>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </article>

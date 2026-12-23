@@ -4,18 +4,24 @@ import type { IngestedReport } from "@/types/report";
 
 interface IngestionSummaryProps {
   report: IngestedReport;
-  isVerifying: boolean;
+  isAuditing: boolean;
+  isCheckingConsistency: boolean;
   enableExternalRetrieval: boolean;
   onToggleExternalRetrieval: (enabled: boolean) => void;
-  onVerifyReport: () => void;
+  onCheckConsistency: () => void;
+  onRunFullAudit: () => void;
+  onExportAuditJson: () => void;
 }
 
 export function IngestionSummary({
   report,
-  isVerifying,
+  isAuditing,
+  isCheckingConsistency,
   enableExternalRetrieval,
   onToggleExternalRetrieval,
-  onVerifyReport,
+  onCheckConsistency,
+  onRunFullAudit,
+  onExportAuditJson,
 }: IngestionSummaryProps) {
   const stats = report.summary_stats || {};
   const counts = stats.modality_counts || { text: 0, table: 0, chart: 0 };
@@ -23,6 +29,12 @@ export function IngestionSummary({
   const meanCertainty = Math.round(
     (stats.mean_extraction_confidence ?? 0) * 100
   );
+
+  const cSummary = report.consistency_summary;
+  const consistencyPct = cSummary
+    ? Math.round(cSummary.consistency_score * 100)
+    : null;
+  const conflicts = cSummary?.contradiction_count ?? 0;
 
   const vSummary = report.verification_summary;
   const verdictCounts = vSummary?.verdict_counts ?? {};
@@ -56,25 +68,40 @@ export function IngestionSummary({
           : "text-rose-700",
     },
     {
-      label: "Supported Claims",
-      value: vSummary ? String(verdictCounts.supported ?? 0) : "—",
-      sub: vSummary
-        ? `of ${vSummary.total_claims_verified} verified`
-        : "Run verification",
-      accent: "text-emerald-700",
+      label: "Cross-Modal Consistency",
+      value: consistencyPct !== null ? `${consistencyPct}%` : "—",
+      sub: cSummary
+        ? conflicts > 0
+          ? `${conflicts} conflict${conflicts === 1 ? "" : "s"} · ${
+              cSummary.consistent_count
+            } match${cSummary.consistent_count === 1 ? "" : "es"}`
+          : `${cSummary.consistent_count} verified match${
+              cSummary.consistent_count === 1 ? "" : "es"
+            }`
+        : "Not checked",
+      accent:
+        consistencyPct === null
+          ? "text-slate-400"
+          : conflicts > 0
+          ? "text-rose-700"
+          : "text-emerald-700",
     },
     {
-      label: "Contradicted / Unverifiable",
+      label: "External Verdicts",
       value: vSummary
-        ? `${verdictCounts.contradicted ?? 0} / ${verdictCounts.unverifiable ?? 0}`
+        ? `${verdictCounts.supported ?? 0} / ${verdictCounts.contradicted ?? 0} / ${
+            verdictCounts.unverifiable ?? 0
+          }`
         : "—",
       sub: vSummary
-        ? `${vSummary.total_evidence_items} external citation(s)`
-        : "Awaiting external audit",
+        ? `Sup / Con / Unv · ${vSummary.total_evidence_items} cite(s)`
+        : "Run full audit",
       accent:
         (verdictCounts.contradicted ?? 0) > 0
           ? "text-rose-700"
-          : "text-slate-700",
+          : vSummary
+          ? "text-slate-900"
+          : "text-slate-400",
     },
     {
       label: "Calibrated Confidence",
@@ -98,7 +125,7 @@ export function IngestionSummary({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold text-slate-900">
             {report.filename}
@@ -111,20 +138,20 @@ export function IngestionSummary({
               <>
                 <span aria-hidden="true">·</span>
                 <span>
-                  Verified {new Date(vSummary.verified_at).toLocaleTimeString()}
+                  Audited {new Date(vSummary.verified_at).toLocaleTimeString()}
                 </span>
               </>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 select-none whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <label className="inline-flex cursor-pointer items-center gap-2 pr-1 text-xs text-slate-600 select-none whitespace-nowrap">
             <input
               type="checkbox"
               checked={enableExternalRetrieval}
               onChange={(e) => onToggleExternalRetrieval(e.target.checked)}
-              disabled={isVerifying}
+              disabled={isAuditing}
               className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
             />
             External Retrieval
@@ -132,18 +159,45 @@ export function IngestionSummary({
 
           <button
             type="button"
-            disabled={isVerifying || report.claims.length === 0}
-            onClick={onVerifyReport}
+            disabled={isCheckingConsistency || isAuditing}
+            onClick={onCheckConsistency}
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            {isCheckingConsistency ? "Checking..." : "Check Consistency"}
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportAuditJson}
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            Export Audit JSON
+          </button>
+
+          <button
+            type="button"
+            disabled={isAuditing || report.claims.length === 0}
+            onClick={onRunFullAudit}
             className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0"
           >
-            {isVerifying
-              ? "Verifying Claims..."
+            {isAuditing
+              ? "Running Dual Audit..."
               : vSummary
-              ? "Re-verify All Claims"
-              : "Run Phase 2 Verification"}
+              ? "Re-run Full Audit"
+              : "Run Full Audit"}
           </button>
         </div>
       </div>
+
+      {cSummary && conflicts > 0 && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+          <span className="font-semibold">
+            {conflicts} internal cross-modal contradiction
+            {conflicts === 1 ? "" : "s"} detected:
+          </span>{" "}
+          {report.consistency_findings[0]?.explanation}
+        </div>
+      )}
 
       {report.warnings.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">

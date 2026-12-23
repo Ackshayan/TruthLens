@@ -6,6 +6,7 @@ from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 
 from app.claims.extractor import extract_claims_for_report
 from app.config import get_settings
+from app.consistency.checker import analyze_report_consistency
 from app.ingestion.chart_ocr import analyze_visual
 from app.ingestion.pdf_parser import parse_pdf
 from app.models.schemas import IngestedReport, ReportSummaryItem, VerifyReportRequest
@@ -71,6 +72,8 @@ def _ingest_pdf_file(pdf_path: Path, display_filename: str) -> IngestedReport:
         summary_stats=summary_stats,
         warnings=parsed.warnings,
     )
+    # Run Phase 3 internal cross-modal consistency automatically on ingestion
+    analyze_report_consistency(report)
     repo.save(report)
     return report
 
@@ -181,6 +184,43 @@ async def verify_single_report_claim(
         report=report,
         claim_ids=[claim_id],
         enable_external_retrieval=enable_external_retrieval,
+    )
+    repo.save(updated)
+    return updated
+
+
+@router.post("/{report_id}/consistency", response_model=IngestedReport)
+def check_report_consistency(report_id: str) -> IngestedReport:
+    settings = get_settings()
+    repo = ReportRepository(settings.reports_dir)
+    report = repo.get(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
+
+    analyze_report_consistency(report)
+    repo.save(report)
+    return report
+
+
+@router.post("/{report_id}/audit", response_model=IngestedReport)
+async def run_full_report_audit(
+    report_id: str,
+    payload: VerifyReportRequest | None = Body(default=None),
+) -> IngestedReport:
+    """Run both internal cross-modal consistency checks and external 3-LLM verification."""
+    settings = get_settings()
+    repo = ReportRepository(settings.reports_dir)
+    report = repo.get(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
+
+    analyze_report_consistency(report)
+    opts = payload or VerifyReportRequest()
+    updated = await verify_report_claims(
+        report=report,
+        claim_ids=opts.claim_ids,
+        max_claims=opts.max_claims,
+        enable_external_retrieval=opts.enable_external_retrieval,
     )
     repo.save(updated)
     return updated

@@ -6,6 +6,13 @@ export type EvidenceSourceType = "tavily" | "sec_edgar" | "wikipedia" | "duckduc
 export type NumericMatchStatus = "exact" | "close" | "mismatch" | "none";
 export type VerificationMode = "multi_llm_panel" | "single_llm" | "evidence_only";
 export type ReliabilityTier = "high" | "medium" | "low";
+export type ConsistencyStatus = "consistent" | "contradiction" | "warning";
+export type ConsistencyCheckType =
+  | "cross_modal_match"
+  | "cross_modal_conflict"
+  | "quarterly_rollup_match"
+  | "quarterly_rollup_conflict";
+export type ConsistencySeverity = "none" | "low" | "medium" | "high";
 
 export interface BoundingBox {
   x0: number;
@@ -134,6 +141,48 @@ export interface VerificationSummary {
   total_evidence_items: number;
 }
 
+export interface ClaimComparisonRef {
+  claim_id: string;
+  modality: Modality;
+  page_number: number;
+  source_element_id: string;
+  claim_text: string;
+  parsed_value: number;
+  display_value: string;
+  extraction_confidence: number;
+}
+
+export interface ConsistencyFinding {
+  finding_id: string;
+  check_type: ConsistencyCheckType;
+  status: ConsistencyStatus;
+  severity: ConsistencySeverity;
+  metric: string;
+  period: string;
+  modalities: Modality[];
+  claims: ClaimComparisonRef[];
+  relative_difference_pct: number;
+  absolute_difference: number;
+  expected_value: number | null;
+  observed_value: number | null;
+  pair_extraction_certainty: number;
+  finding_confidence: number;
+  possible_ocr_artifact: boolean;
+  explanation: string;
+}
+
+export interface ConsistencySummary {
+  checked_at: string;
+  total_findings: number;
+  consistent_count: number;
+  contradiction_count: number;
+  warning_count: number;
+  cross_modal_pairs_checked: number;
+  rollup_checks_performed: number;
+  consistency_score: number;
+  flagged_claim_ids: string[];
+}
+
 export interface VerifyReportOptions {
   claim_ids?: string[];
   max_claims?: number;
@@ -162,6 +211,8 @@ export interface IngestedReport {
   claims: AtomicClaim[];
   verifications: ClaimVerification[];
   verification_summary: VerificationSummary | null;
+  consistency_findings: ConsistencyFinding[];
+  consistency_summary: ConsistencySummary | null;
   summary_stats: ReportSummaryStats;
   warnings: string[];
 }
@@ -177,6 +228,8 @@ export interface ReportSummaryItem {
   is_verified: boolean;
   verdict_counts: Record<string, number>;
   mean_calibrated_confidence: number | null;
+  consistency_score: number | null;
+  contradiction_count: number;
 }
 
 export interface HealthResponse {
@@ -194,5 +247,67 @@ export interface HealthResponse {
     active_verifier_providers?: string[];
     active_verifier_count?: number;
     retrieval_sources?: string[];
+    cross_modal_consistency?: boolean;
+    benchmark_suite?: boolean;
   };
+}
+
+export interface BenchmarkCaseResult {
+  case_id: string;
+  title: string;
+  category: string;
+  description: string;
+  claim_count: number;
+  expected_contradictions: number;
+  detected_contradictions: number;
+  expected_rollup_conflict: boolean;
+  detected_rollup_conflict: boolean;
+  expected_ocr_artifact: boolean;
+  detected_ocr_artifact: boolean;
+  consistency_score: number;
+  passed: boolean;
+  latency_ms: number;
+}
+
+export interface CalibrationScenarioResult {
+  scenario_id: string;
+  title: string;
+  extraction_confidence: number;
+  expected_verdict: VerificationLabel;
+  predicted_verdict: VerificationLabel;
+  expected_tier: ReliabilityTier;
+  predicted_tier: ReliabilityTier;
+  calibrated_confidence: number;
+  panel_agreement: number;
+  brier_error: number;
+  verdict_correct: boolean;
+  tier_correct: boolean;
+  passed: boolean;
+}
+
+export interface BenchmarkMetrics {
+  total_cases: number;
+  cases_passed: number;
+  case_pass_rate: number;
+  conflict_precision: number;
+  conflict_recall: number;
+  conflict_f1: number;
+  false_positive_rate: number;
+  rollup_accuracy: number;
+  ocr_artifact_recall: number;
+  calibration_scenarios_total: number;
+  calibration_verdict_accuracy: number;
+  calibration_brier_score: number;
+  calibration_ece: number;
+  ocr_confidence_dampening: number;
+}
+
+export interface BenchmarkRunResult {
+  benchmark_version: string;
+  name: string;
+  description: string;
+  executed_at: string;
+  metrics: BenchmarkMetrics;
+  cross_modal_results: BenchmarkCaseResult[];
+  calibration_results: CalibrationScenarioResult[];
 }

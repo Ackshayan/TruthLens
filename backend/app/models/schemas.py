@@ -10,6 +10,14 @@ EvidenceSourceType = Literal["tavily", "sec_edgar", "wikipedia", "duckduckgo"]
 NumericMatchStatus = Literal["exact", "close", "mismatch", "none"]
 VerificationMode = Literal["multi_llm_panel", "single_llm", "evidence_only"]
 ReliabilityTier = Literal["high", "medium", "low"]
+ConsistencyStatus = Literal["consistent", "contradiction", "warning"]
+ConsistencyCheckType = Literal[
+    "cross_modal_match",
+    "cross_modal_conflict",
+    "quarterly_rollup_match",
+    "quarterly_rollup_conflict",
+]
+ConsistencySeverity = Literal["none", "low", "medium", "high"]
 
 
 class BoundingBox(BaseModel):
@@ -139,6 +147,48 @@ class VerificationSummary(BaseModel):
     total_evidence_items: int = 0
 
 
+class ClaimComparisonRef(BaseModel):
+    claim_id: str
+    modality: Modality
+    page_number: int
+    source_element_id: str
+    claim_text: str
+    parsed_value: float
+    display_value: str
+    extraction_confidence: float = Field(ge=0.0, le=1.0)
+
+
+class ConsistencyFinding(BaseModel):
+    finding_id: str
+    check_type: ConsistencyCheckType
+    status: ConsistencyStatus
+    severity: ConsistencySeverity
+    metric: str
+    period: str
+    modalities: list[Modality] = Field(default_factory=list)
+    claims: list[ClaimComparisonRef] = Field(default_factory=list)
+    relative_difference_pct: float = Field(ge=0.0)
+    absolute_difference: float = Field(ge=0.0)
+    expected_value: float | None = None
+    observed_value: float | None = None
+    pair_extraction_certainty: float = Field(ge=0.0, le=1.0)
+    finding_confidence: float = Field(ge=0.0, le=1.0)
+    possible_ocr_artifact: bool = False
+    explanation: str
+
+
+class ConsistencySummary(BaseModel):
+    checked_at: str
+    total_findings: int
+    consistent_count: int
+    contradiction_count: int
+    warning_count: int
+    cross_modal_pairs_checked: int
+    rollup_checks_performed: int
+    consistency_score: float = Field(ge=0.0, le=1.0)
+    flagged_claim_ids: list[str] = Field(default_factory=list)
+
+
 class VerifyReportRequest(BaseModel):
     claim_ids: list[str] | None = None
     max_claims: int = Field(default=25, ge=1, le=100)
@@ -156,6 +206,8 @@ class IngestedReport(BaseModel):
     claims: list[AtomicClaim] = Field(default_factory=list)
     verifications: list[ClaimVerification] = Field(default_factory=list)
     verification_summary: VerificationSummary | None = None
+    consistency_findings: list[ConsistencyFinding] = Field(default_factory=list)
+    consistency_summary: ConsistencySummary | None = None
     summary_stats: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
 
@@ -171,3 +223,65 @@ class ReportSummaryItem(BaseModel):
     is_verified: bool = False
     verdict_counts: dict[str, int] = Field(default_factory=dict)
     mean_calibrated_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    consistency_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    contradiction_count: int = 0
+
+
+class BenchmarkCaseResult(BaseModel):
+    case_id: str
+    title: str
+    category: str
+    description: str
+    claim_count: int
+    expected_contradictions: int
+    detected_contradictions: int
+    expected_rollup_conflict: bool
+    detected_rollup_conflict: bool
+    expected_ocr_artifact: bool
+    detected_ocr_artifact: bool
+    consistency_score: float = Field(ge=0.0, le=1.0)
+    passed: bool
+    latency_ms: float = Field(ge=0.0)
+
+
+class CalibrationScenarioResult(BaseModel):
+    scenario_id: str
+    title: str
+    extraction_confidence: float = Field(ge=0.0, le=1.0)
+    expected_verdict: VerificationLabel
+    predicted_verdict: VerificationLabel
+    expected_tier: ReliabilityTier
+    predicted_tier: ReliabilityTier
+    calibrated_confidence: float = Field(ge=0.0, le=1.0)
+    panel_agreement: float = Field(ge=0.0, le=1.0)
+    brier_error: float = Field(ge=0.0, le=1.0)
+    verdict_correct: bool
+    tier_correct: bool
+    passed: bool
+
+
+class BenchmarkMetrics(BaseModel):
+    total_cases: int
+    cases_passed: int
+    case_pass_rate: float = Field(ge=0.0, le=1.0)
+    conflict_precision: float = Field(ge=0.0, le=1.0)
+    conflict_recall: float = Field(ge=0.0, le=1.0)
+    conflict_f1: float = Field(ge=0.0, le=1.0)
+    false_positive_rate: float = Field(ge=0.0, le=1.0)
+    rollup_accuracy: float = Field(ge=0.0, le=1.0)
+    ocr_artifact_recall: float = Field(ge=0.0, le=1.0)
+    calibration_scenarios_total: int
+    calibration_verdict_accuracy: float = Field(ge=0.0, le=1.0)
+    calibration_brier_score: float = Field(ge=0.0, le=1.0)
+    calibration_ece: float = Field(ge=0.0, le=1.0)
+    ocr_confidence_dampening: float
+
+
+class BenchmarkRunResult(BaseModel):
+    benchmark_version: str
+    name: str
+    description: str
+    executed_at: str
+    metrics: BenchmarkMetrics
+    cross_modal_results: list[BenchmarkCaseResult] = Field(default_factory=list)
+    calibration_results: list[CalibrationScenarioResult] = Field(default_factory=list)
