@@ -12,6 +12,8 @@ import {
   fetchReports,
   ingestPdfFile,
   ingestSampleReport,
+  verifyReport,
+  verifySingleClaim,
 } from "@/lib/api";
 import type {
   HealthResponse,
@@ -25,6 +27,9 @@ export default function HomePage() {
   const [reports, setReports] = useState<ReportSummaryItem[]>([]);
   const [activeReport, setActiveReport] = useState<IngestedReport | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyingClaimId, setVerifyingClaimId] = useState<string | null>(null);
+  const [enableExternalRetrieval, setEnableExternalRetrieval] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"claims" | "assets">("claims");
 
@@ -96,6 +101,46 @@ export default function HomePage() {
     }
   };
 
+  const handleVerifyReport = async () => {
+    if (!activeReport) return;
+    setIsVerifying(true);
+    setError(null);
+    try {
+      const verified = await verifyReport(activeReport.report_id, {
+        enable_external_retrieval: enableExternalRetrieval,
+      });
+      setActiveReport(verified);
+      await loadSidebar();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Report verification failed"
+      );
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleVerifySingleClaim = async (claimId: string) => {
+    if (!activeReport) return;
+    setVerifyingClaimId(claimId);
+    setError(null);
+    try {
+      const verified = await verifySingleClaim(
+        activeReport.report_id,
+        claimId,
+        enableExternalRetrieval
+      );
+      setActiveReport(verified);
+      await loadSidebar();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Claim verification failed"
+      );
+    } finally {
+      setVerifyingClaimId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <HeaderStatus health={health} healthError={healthError} />
@@ -114,9 +159,9 @@ export default function HomePage() {
         )}
 
         <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-          <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:self-start">
-            <h3 className="px-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Recent Ingested Reports
+          <aside className="rounded-xl border border-slate-200 bg-white p-4 lg:self-start">
+            <h3 className="px-2 text-xs font-semibold text-slate-500">
+              Recent Reports
             </h3>
             {reports.length === 0 ? (
               <p className="mt-3 px-2 text-xs text-slate-400">
@@ -132,7 +177,7 @@ export default function HomePage() {
                       <button
                         type="button"
                         onClick={() => handleSelectReport(item.report_id)}
-                        className={`w-full rounded-xl px-3 py-2.5 text-left transition ${
+                        className={`w-full rounded-lg px-3 py-2.5 text-left transition ${
                           isActive
                             ? "bg-slate-900 text-white"
                             : "bg-slate-50 text-slate-800 hover:bg-slate-100"
@@ -142,13 +187,19 @@ export default function HomePage() {
                           {item.filename}
                         </p>
                         <p
-                          className={`mt-1 text-[11px] ${
+                          className={`mt-1 text-[11px] tabular-nums ${
                             isActive ? "text-slate-300" : "text-slate-500"
                           }`}
                         >
                           {item.total_claims} claims ·{" "}
-                          {Math.round(item.mean_extraction_confidence * 100)}%
-                          certainty
+                          {item.is_verified &&
+                          item.mean_calibrated_confidence !== null
+                            ? `${Math.round(
+                                item.mean_calibrated_confidence * 100
+                              )}% calibrated`
+                            : `${Math.round(
+                                item.mean_extraction_confidence * 100
+                              )}% OCR`}
                         </p>
                       </button>
                     </li>
@@ -160,24 +211,30 @@ export default function HomePage() {
 
           <div className="min-w-0 space-y-6">
             {!activeReport ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
                 <p className="text-sm font-medium text-slate-700">
                   No report selected
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Ingest a PDF above to inspect extracted text, tables, charts,
-                  and unified atomic claims.
+                  Ingest a PDF above to extract atomic claims and run Phase 2
+                  external retrieval + 3-LLM panel verification.
                 </p>
               </div>
             ) : (
               <>
-                <IngestionSummary report={activeReport} />
+                <IngestionSummary
+                  report={activeReport}
+                  isVerifying={isVerifying}
+                  enableExternalRetrieval={enableExternalRetrieval}
+                  onToggleExternalRetrieval={setEnableExternalRetrieval}
+                  onVerifyReport={handleVerifyReport}
+                />
 
                 <div className="flex items-center gap-2 border-b border-slate-200">
                   <button
                     type="button"
                     onClick={() => setActiveTab("claims")}
-                    className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
+                    className={`border-b-2 px-4 py-2 text-sm font-medium transition whitespace-nowrap ${
                       activeTab === "claims"
                         ? "border-slate-900 text-slate-900"
                         : "border-transparent text-slate-500 hover:text-slate-800"
@@ -188,19 +245,25 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("assets")}
-                    className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
+                    className={`border-b-2 px-4 py-2 text-sm font-medium transition whitespace-nowrap ${
                       activeTab === "assets"
                         ? "border-slate-900 text-slate-900"
                         : "border-transparent text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    Charts & Tables (
+                    Charts &amp; Tables (
                     {activeReport.visuals.length + activeReport.tables.length})
                   </button>
                 </div>
 
                 {activeTab === "claims" ? (
-                  <ClaimExplorer claims={activeReport.claims} />
+                  <ClaimExplorer
+                    claims={activeReport.claims}
+                    verifications={activeReport.verifications ?? []}
+                    verifyingClaimId={verifyingClaimId}
+                    isBatchVerifying={isVerifying}
+                    onVerifyClaim={handleVerifySingleClaim}
+                  />
                 ) : (
                   <ExtractedAssetsPanel
                     visuals={activeReport.visuals}

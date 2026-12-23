@@ -3,6 +3,13 @@ from pydantic import BaseModel, Field
 
 
 Modality = Literal["text", "table", "chart"]
+VerificationLabel = Literal["supported", "contradicted", "unverifiable"]
+VerifierProvider = Literal["gemini", "openai", "deepseek"]
+VerifierSeatStatus = Literal["completed", "unconfigured", "error"]
+EvidenceSourceType = Literal["tavily", "sec_edgar", "wikipedia", "duckduckgo"]
+NumericMatchStatus = Literal["exact", "close", "mismatch", "none"]
+VerificationMode = Literal["multi_llm_panel", "single_llm", "evidence_only"]
+ReliabilityTier = Literal["high", "medium", "low"]
 
 
 class BoundingBox(BaseModel):
@@ -73,6 +80,71 @@ class AtomicClaim(BaseModel):
     extraction_method: str = "deterministic_fallback"
 
 
+class EvidenceItem(BaseModel):
+    evidence_id: str
+    source_type: EvidenceSourceType
+    title: str
+    url: str
+    domain: str
+    snippet: str
+    published_date: str | None = None
+    authority_score: float = Field(ge=0.0, le=1.0)
+    relevance_score: float = Field(ge=0.0, le=1.0)
+    numeric_match: NumericMatchStatus = "none"
+
+
+class VerifierVote(BaseModel):
+    provider: VerifierProvider
+    model: str
+    status: VerifierSeatStatus
+    verdict: VerificationLabel | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    rationale: str = ""
+    cited_evidence_ids: list[str] = Field(default_factory=list)
+    latency_ms: int | None = None
+    error_message: str | None = None
+
+
+class ConfidenceBreakdown(BaseModel):
+    extraction_certainty: float = Field(ge=0.0, le=1.0)
+    evidence_quality: float = Field(ge=0.0, le=1.0)
+    panel_agreement: float = Field(ge=0.0, le=1.0)
+    panel_confidence: float = Field(ge=0.0, le=1.0)
+    uncertainty_penalty: float = Field(ge=0.0, le=1.0)
+    calibrated_confidence: float = Field(ge=0.0, le=1.0)
+    reliability_tier: ReliabilityTier
+    explanation: str
+
+
+class ClaimVerification(BaseModel):
+    claim_id: str
+    final_verdict: VerificationLabel
+    verification_mode: VerificationMode
+    retrieval_query: str
+    evidence: list[EvidenceItem] = Field(default_factory=list)
+    verifier_votes: list[VerifierVote] = Field(default_factory=list)
+    confidence: ConfidenceBreakdown
+    verified_at: str
+
+
+class VerificationSummary(BaseModel):
+    verified_at: str
+    total_claims_verified: int
+    verdict_counts: dict[str, int] = Field(default_factory=dict)
+    mean_calibrated_confidence: float = Field(ge=0.0, le=1.0)
+    mean_extraction_certainty: float = Field(ge=0.0, le=1.0)
+    mean_panel_agreement: float = Field(ge=0.0, le=1.0)
+    active_providers: list[str] = Field(default_factory=list)
+    retrieval_sources_used: list[str] = Field(default_factory=list)
+    total_evidence_items: int = 0
+
+
+class VerifyReportRequest(BaseModel):
+    claim_ids: list[str] | None = None
+    max_claims: int = Field(default=25, ge=1, le=100)
+    enable_external_retrieval: bool = True
+
+
 class IngestedReport(BaseModel):
     report_id: str
     filename: str
@@ -82,6 +154,8 @@ class IngestedReport(BaseModel):
     tables: list[ExtractedTable] = Field(default_factory=list)
     visuals: list[ExtractedVisual] = Field(default_factory=list)
     claims: list[AtomicClaim] = Field(default_factory=list)
+    verifications: list[ClaimVerification] = Field(default_factory=list)
+    verification_summary: VerificationSummary | None = None
     summary_stats: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
 
@@ -94,3 +168,6 @@ class ReportSummaryItem(BaseModel):
     total_claims: int
     modality_counts: dict[str, int] = Field(default_factory=dict)
     mean_extraction_confidence: float = Field(ge=0.0, le=1.0)
+    is_verified: bool = False
+    verdict_counts: dict[str, int] = Field(default_factory=dict)
+    mean_calibrated_confidence: float | None = Field(default=None, ge=0.0, le=1.0)

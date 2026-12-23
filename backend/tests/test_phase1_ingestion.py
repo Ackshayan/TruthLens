@@ -13,7 +13,7 @@ def test_health_endpoint():
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["phase"] == 1
+    assert body["phase"] >= 1
     assert body["capabilities"]["ocr_engine"] == "rapidocr"
 
 

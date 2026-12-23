@@ -13,11 +13,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # API Keys
+    # API Keys & Models (3-LLM Verifier Panel)
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
     openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
     deepseek_api_key: str = ""
+    deepseek_model: str = "deepseek-chat"
+
+    # External Retrieval
+    tavily_api_key: str = ""
+    sec_user_agent: str = "TruthLensAudit/0.2 (contact@truthlens.local)"
+    verification_timeout_seconds: float = 25.0
+    max_evidence_per_claim: int = 5
 
     # Server
     cors_origins: str = "http://localhost:3000"
@@ -49,6 +57,29 @@ class Settings(BaseSettings):
     @property
     def has_deepseek(self) -> bool:
         return bool(self.deepseek_api_key.strip())
+
+    @property
+    def has_tavily(self) -> bool:
+        return bool(self.tavily_api_key.strip())
+
+    @property
+    def active_verifier_providers(self) -> list[str]:
+        providers: list[str] = []
+        if self.has_gemini:
+            providers.append("gemini")
+        if self.has_openai:
+            providers.append("openai")
+        if self.has_deepseek:
+            providers.append("deepseek")
+        return providers
+
+    @property
+    def retrieval_sources(self) -> list[str]:
+        sources: list[str] = []
+        if self.has_tavily:
+            sources.append("tavily")
+        sources.extend(["sec_edgar", "wikipedia", "duckduckgo"])
+        return sources
 
     @property
     def cors_origin_list(self) -> list[str]:

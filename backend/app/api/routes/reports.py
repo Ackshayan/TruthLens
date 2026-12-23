@@ -2,14 +2,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 
 from app.claims.extractor import extract_claims_for_report
 from app.config import get_settings
 from app.ingestion.chart_ocr import analyze_visual
 from app.ingestion.pdf_parser import parse_pdf
-from app.models.schemas import IngestedReport, ReportSummaryItem
+from app.models.schemas import IngestedReport, ReportSummaryItem, VerifyReportRequest
 from app.storage.repository import ReportRepository
+from app.verification.service import verify_report_claims
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -126,3 +127,60 @@ def get_report(report_id: str) -> IngestedReport:
     if not report:
         raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
     return report
+
+
+@router.post("/{report_id}/verify", response_model=IngestedReport)
+async def verify_report(
+    report_id: str,
+    payload: VerifyReportRequest | None = Body(default=None),
+) -> IngestedReport:
+    settings = get_settings()
+    repo = ReportRepository(settings.reports_dir)
+    report = repo.get(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
+
+    opts = payload or VerifyReportRequest()
+    if opts.claim_ids is not None:
+        known_ids = {c.claim_id for c in report.claims}
+        missing = [cid for cid in opts.claim_ids if cid not in known_ids]
+        if missing:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Unknown claim_id(s) for report '{report_id}': {', '.join(missing)}",
+            )
+
+    updated = await verify_report_claims(
+        report=report,
+        claim_ids=opts.claim_ids,
+        max_claims=opts.max_claims,
+        enable_external_retrieval=opts.enable_external_retrieval,
+    )
+    repo.save(updated)
+    return updated
+
+
+@router.post("/{report_id}/claims/{claim_id}/verify", response_model=IngestedReport)
+async def verify_single_report_claim(
+    report_id: str,
+    claim_id: str,
+    enable_external_retrieval: bool = True,
+) -> IngestedReport:
+    settings = get_settings()
+    repo = ReportRepository(settings.reports_dir)
+    report = repo.get(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
+
+    if not any(c.claim_id == claim_id for c in report.claims):
+        raise HTTPException(
+            status_code=404, detail=f"Claim '{claim_id}' not found in report '{report_id}'."
+        )
+
+    updated = await verify_report_claims(
+        report=report,
+        claim_ids=[claim_id],
+        enable_external_retrieval=enable_external_retrieval,
+    )
+    repo.save(updated)
+    return updated

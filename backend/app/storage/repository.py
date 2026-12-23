@@ -11,7 +11,13 @@ class ReportRepository:
 
     def _path_for(self, report_id: str) -> Path:
         safe_id = "".join(c for c in report_id if c.isalnum() or c in ("-", "_"))
-        return self.reports_dir / f"{safe_id}.json"
+        if not safe_id:
+            raise ValueError("Invalid report_id.")
+        base = self.reports_dir.resolve()
+        candidate = (base / f"{safe_id}.json").resolve()
+        if candidate.parent != base:
+            raise ValueError("Invalid report_id path.")
+        return candidate
 
     def save(self, report: IngestedReport) -> Path:
         path = self._path_for(report.report_id)
@@ -19,7 +25,10 @@ class ReportRepository:
         return path
 
     def get(self, report_id: str) -> IngestedReport | None:
-        path = self._path_for(report_id)
+        try:
+            path = self._path_for(report_id)
+        except ValueError:
+            return None
         if not path.exists():
             return None
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -32,6 +41,7 @@ class ReportRepository:
                 data = json.loads(file_path.read_text(encoding="utf-8"))
                 report = IngestedReport.model_validate(data)
                 stats = report.summary_stats or {}
+                v_summary = report.verification_summary
                 summaries.append(
                     ReportSummaryItem(
                         report_id=report.report_id,
@@ -42,6 +52,11 @@ class ReportRepository:
                         modality_counts=stats.get("modality_counts", {}),
                         mean_extraction_confidence=float(
                             stats.get("mean_extraction_confidence", 0.0)
+                        ),
+                        is_verified=v_summary is not None and v_summary.total_claims_verified > 0,
+                        verdict_counts=v_summary.verdict_counts if v_summary else {},
+                        mean_calibrated_confidence=(
+                            v_summary.mean_calibrated_confidence if v_summary else None
                         ),
                     )
                 )

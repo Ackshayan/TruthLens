@@ -2,6 +2,7 @@ import type {
   HealthResponse,
   IngestedReport,
   ReportSummaryItem,
+  VerifyReportOptions,
 } from "@/types/report";
 
 export const API_BASE_URL = (
@@ -54,6 +55,39 @@ export async function ingestSampleReport(): Promise<IngestedReport> {
   const res = await fetch(`${API_BASE_URL}/api/reports/ingest-sample`, {
     method: "POST",
   });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as IngestedReport;
+}
+
+export async function verifyReport(
+  reportId: string,
+  options: VerifyReportOptions = {}
+): Promise<IngestedReport> {
+  const res = await fetch(`${API_BASE_URL}/api/reports/${reportId}/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as IngestedReport;
+}
+
+export async function verifySingleClaim(
+  reportId: string,
+  claimId: string,
+  enableExternalRetrieval = true
+): Promise<IngestedReport> {
+  const params = new URLSearchParams({
+    enable_external_retrieval: String(enableExternalRetrieval),
+  });
+  const res = await fetch(
+    `${API_BASE_URL}/api/reports/${reportId}/claims/${encodeURIComponent(
+      claimId
+    )}/verify?${params.toString()}`,
+    {
+      method: "POST",
+    }
+  );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as IngestedReport;
 }

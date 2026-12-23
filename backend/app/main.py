@@ -13,8 +13,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="TruthLens API",
-        description="Claim-level multimodal auditability system for AI-generated finance reports.",
-        version="0.1.0",
+        description="Claim-level multimodal auditability and verification system for AI-generated finance reports.",
+        version="0.2.0",
     )
 
     app.add_middleware(
